@@ -1,0 +1,33 @@
+# Python packages - never upload these
+shabaash/
+Lib/
+lib/
+Scripts/
+scripts/
+Include/
+include/
+pyvenv.cfg
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Environment files
+.env
+*.env
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# VS Code
+.vscode/
+
+# Windows junk
+.DS_Store
+Thumbs.db
+
+# Build files
+*.egg-info/
+dist/
+build/
