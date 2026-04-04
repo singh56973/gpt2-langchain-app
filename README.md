@@ -2,7 +2,8 @@
 
 A Streamlit web application that demonstrates four key LLM concepts using GPT-2,
 LangChain, and HuggingFace Transformers.
-
+Access for the App:-
+https://gpt2-langchain-app-dcgrkearafh4hmhjxyzzjv.streamlit.app/
 ---
 
 ## Features
