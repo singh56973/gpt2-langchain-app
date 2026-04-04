@@ -10,7 +10,7 @@ import torch
 # Page config
 # ─────────────────────────────────────────────
 st.set_page_config(
-    page_title="TinyLlama AI Assistant",
+    page_title="OPT-350M AI Assistant",
     page_icon="🤖",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -161,19 +161,19 @@ def load_model():
     if hf_token:
         os.environ["HUGGINGFACEHUB_API_TOKEN"] = hf_token
 
-    MODEL_ID = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+    MODEL_ID = "facebook/opt-350m"
 
     tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
     model = AutoModelForCausalLM.from_pretrained(
         MODEL_ID,
-        torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
+        torch_dtype=torch.float32,
     )
 
     pipe = pipeline(
         "text-generation",
         model=model,
         tokenizer=tokenizer,
-        max_new_tokens=256,
+        max_new_tokens=200,
         temperature=0.7,
         do_sample=True,
         pad_token_id=tokenizer.eos_token_id,
@@ -185,16 +185,16 @@ def load_model():
 # Sidebar
 # ─────────────────────────────────────────────
 with st.sidebar:
-    st.markdown("## 🤖 TinyLlama Assistant")
+    st.markdown("## 🤖 OPT-350M Assistant")
     st.markdown("---")
 
     st.markdown("**MODEL**")
-    st.markdown("`TinyLlama-1.1B-Chat-v1.0` — 1.1B parameters")
-    st.markdown("TinyLlama (2024) via HuggingFace")
+    st.markdown("`facebook/opt-350m` — 350M parameters")
+    st.markdown("Meta AI (2022) via HuggingFace")
     st.markdown("---")
 
     hf_token_input = st.text_input("HuggingFace Token (optional)", type="password",
-                                    help="Required for private models. TinyLlama works without it.")
+                                    help="Required for private models. OPT-350M works without it.")
     if hf_token_input:
         os.environ["HF_TOKEN"] = hf_token_input
 
@@ -206,11 +206,10 @@ with st.sidebar:
 # ─────────────────────────────────────────────
 # Header
 # ─────────────────────────────────────────────
-st.markdown('<div class="main-title">TinyLlama AI Assistant</div>', unsafe_allow_html=True)
-st.markdown('<div class="subtitle">LangChain · HuggingFace Transformers · Built with TinyLlama-1.1B</div>', unsafe_allow_html=True)
+st.markdown('<div class="main-title">OPT-350M AI Assistant</div>', unsafe_allow_html=True)
+st.markdown('<div class="subtitle">LangChain · HuggingFace Transformers · Built with Meta OPT-350M</div>', unsafe_allow_html=True)
 
-# Load model
-with st.spinner("Loading TinyLlama model... (first load may take ~1 minute)"):
+with st.spinner("Loading OPT-350M model... (first load may take ~1 minute)"):
     llm, tokenizer, model = load_model()
 
 st.success("Model loaded and ready!", icon="✅")
@@ -230,8 +229,8 @@ tab1, tab2, tab3, tab4 = st.tabs([
 # TAB 1 — Direct Q&A
 # ──────────────────────────────
 with tab1:
-    st.markdown('<div class="section-header">Ask TinyLlama Anything</div>', unsafe_allow_html=True)
-    st.caption("Type a question and TinyLlama will generate a response directly.")
+    st.markdown('<div class="section-header">Ask OPT-350M Anything</div>', unsafe_allow_html=True)
+    st.caption("Type a question and OPT-350M will generate a response directly.")
 
     question = st.text_input("Your question", placeholder="e.g. What is machine learning?", key="tab1_q")
     temperature_1 = st.slider("Temperature", 0.1, 1.0, 0.7, 0.05, key="temp1",
@@ -242,23 +241,13 @@ with tab1:
             with st.spinner("Generating..."):
                 start = time.time()
 
-                # TinyLlama uses a chat format for best results
-                formatted = f"<|system|>You are a helpful AI assistant.</s><|user|>{question}</s><|assistant|>"
-
                 pipe_temp = pipeline(
                     "text-generation", model=model, tokenizer=tokenizer,
-                    max_new_tokens=256, temperature=temperature_1,
+                    max_new_tokens=200, temperature=temperature_1,
                     do_sample=True, pad_token_id=tokenizer.eos_token_id
                 )
                 temp_llm = HuggingFacePipeline(pipeline=pipe_temp)
-                raw = temp_llm.invoke(formatted)
-
-                # Extract only the assistant reply
-                if "<|assistant|>" in raw:
-                    response = raw.split("<|assistant|>")[-1].strip()
-                else:
-                    response = raw.strip()
-
+                response = temp_llm.invoke(question)
                 elapsed = time.time() - start
 
             col1, col2 = st.columns([3, 1])
@@ -335,20 +324,18 @@ with tab3:
         if st.button("Send", key="btn3"):
             if user_input.strip():
                 with st.spinner("Thinking..."):
-                    # Build TinyLlama chat format with history
-                    history_text = "<|system|>You are a helpful AI assistant.</s>"
+                    # Build conversation history as a single prompt string
+                    history_text = ""
                     for msg in st.session_state.chat_history[-6:]:
-                        if msg["role"] == "user":
-                            history_text += f"<|user|>{msg['content']}</s>"
-                        else:
-                            history_text += f"<|assistant|>{msg['content']}</s>"
-                    history_text += f"<|user|>{user_input}</s><|assistant|>"
+                        role = "Human" if msg["role"] == "user" else "AI"
+                        history_text += f"{role}: {msg['content']}\n"
 
-                    response = llm.invoke(history_text)
+                    full_prompt = f"{history_text}Human: {user_input}\nAI:"
+                    response = llm.invoke(full_prompt)
 
                     # Extract only the new reply
-                    if "<|assistant|>" in response:
-                        reply = response.split("<|assistant|>")[-1].strip()
+                    if "AI:" in response:
+                        reply = response.split("AI:")[-1].strip()
                     else:
                         reply = response.strip()
 
@@ -383,15 +370,10 @@ with tab4:
             for i, temp in enumerate(sorted(temp_values)):
                 with cols[i]:
                     with st.spinner(f"temp={temp}..."):
-                        formatted_q = f"<|system|>You are a helpful AI assistant.</s><|user|>{temp_q}</s><|assistant|>"
                         p = pipeline("text-generation", model=model, tokenizer=tokenizer,
                                      max_new_tokens=80, temperature=temp,
                                      do_sample=True, pad_token_id=tokenizer.eos_token_id)
-                        raw = p(formatted_q)[0]["generated_text"]
-                        if "<|assistant|>" in raw:
-                            result = raw.split("<|assistant|>")[-1].strip()
-                        else:
-                            result = raw.strip()
+                        result = p(temp_q)[0]["generated_text"]
 
                     color = color_map.get(temp, "#6366f1")
                     label = label_map.get(temp, "")
